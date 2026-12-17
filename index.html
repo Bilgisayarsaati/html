@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071426"><title>Retro Snake | Yılan Oyunu</title>
+<style>
+:root{color-scheme:dark;--bg:#071426;--panel:#10243b;--line:#24415e;--green:#8df06a;--cyan:#55d9e8;--muted:#a9bfd2}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#153657 0,#071426 62%);color:#f4f8fc;font-family:system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:20px}
+main{width:min(100%,560px)}header{text-align:center;margin-bottom:18px}h1{font-size:clamp(2rem,7vw,3rem);margin:0;color:var(--green);letter-spacing:.04em}header p{color:var(--muted);margin:6px 0}
+.panel{background:#0c1c30;border:1px solid var(--line);border-radius:22px;padding:clamp(12px,3vw,20px);box-shadow:0 18px 60px #0006}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.stat{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:10px 14px;text-align:center}.stat small{display:block;color:var(--muted);font-size:.78rem}.stat strong{font-size:1.45rem;color:var(--green);font-variant-numeric:tabular-nums}
+canvas{display:block;width:100%;aspect-ratio:1;background:#081626;border:1px solid #25435c;border-radius:14px;touch-action:none}
+.controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}button,select{font:inherit;border:1px solid var(--line);border-radius:12px;padding:11px 14px;background:#18334f;color:#f4f8fc}button{cursor:pointer;font-weight:650}button.primary{background:var(--green);color:#102018;border-color:var(--green)}button:focus-visible,select:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+select{margin-left:auto}.message{text-align:center;color:var(--muted);min-height:25px;margin:12px 0 2px}.pad{width:176px;margin:15px auto 0;display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.pad button{padding:12px 0;font-size:1.15rem}.pad .empty{visibility:hidden}
+.hint{text-align:center;color:var(--muted);font-size:.84rem;margin:13px 0 0;line-height:1.5}
+@media(min-width:600px){.pad{display:none}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body><main>
+<header><h1>🐍 RETRO SNAKE</h1><p>Klasik yılan oyunu · En yüksek skorunu geç!</p></header>
+<section class="panel" aria-label="Yılan oyunu">
+<div class="stats"><div class="stat"><small>PUAN</small><strong id="score">0</strong></div><div class="stat"><small>EN YÜKSEK</small><strong id="best">0</strong></div></div>
+<canvas id="game" width="480" height="480" aria-label="Yılan oyun alanı"></canvas>
+<div class="message" id="message" aria-live="polite">Başlamak için “Başlat” düğmesine basın.</div>
+<div class="controls"><button class="primary" id="start">▶ Başlat</button><button id="pause">Ⅱ Duraklat</button><button id="reset">↻ Yeniden</button>
+<select id="level" aria-label="Oyun hızı"><option value="155">Kolay</option><option value="110" selected>Orta</option><option value="75">Zor</option></select></div>
+<div class="pad" aria-label="Dokunmatik yön tuşları"><span class="empty"></span><button data-dir="up" aria-label="Yukarı">▲</button><span class="empty"></span><button data-dir="left" aria-label="Sola">◀</button><button data-dir="down" aria-label="Aşağı">▼</button><button data-dir="right" aria-label="Sağa">▶</button></div>
+<p class="hint">Bilgisayarda yön tuşlarını veya W-A-S-D tuşlarını kullanın. Telefonda ekrandaki oklarla ya da oyun alanında kaydırarak oynayın. Duraklatmak için Boşluk tuşuna basın.</p>
+</section></main>
+<script>
+(()=>{'use strict';
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),msg=document.getElementById('message'),startBtn=document.getElementById('start'),pauseBtn=document.getElementById('pause'),level=document.getElementById('level');
+const N=20,C=24;let snake,food,dir,next,score,best=0,timer=null,running=false,paused=false,over=false;
+try{best=Number(localStorage.getItem('retroSnakeBest')||0)}catch(e){}bestEl.textContent=best;
+function reset(){stop();snake=[{x:9,y:10},{x:8,y:10},{x:7,y:10}];dir={x:1,y:0};next={...dir};score=0;over=false;paused=false;placeFood();update();draw();msg.textContent='Başlamak için “Başlat” düğmesine basın.';startBtn.textContent='▶ Başlat';}
+function stop(){if(timer)clearInterval(timer);timer=null;running=false}
+function placeFood(){do{food={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}}while(snake.some(p=>p.x===food.x&&p.y===food.y))}
+function update(){scoreEl.textContent=score;bestEl.textContent=best}
+function draw(){ctx.fillStyle='#081626';ctx.fillRect(0,0,480,480);ctx.strokeStyle='rgba(91,137,166,.12)';ctx.lineWidth=1;for(let i=1;i<N;i++){ctx.beginPath();ctx.moveTo(i*C,0);ctx.lineTo(i*C,480);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i*C);ctx.lineTo(480,i*C);ctx.stroke()}
+ctx.fillStyle='#ffcc58';ctx.beginPath();ctx.arc(food.x*C+C/2,food.y*C+C/2, C*.34,0,Math.PI*2);ctx.fill();ctx.fillStyle='#8df06a';snake.forEach((p,i)=>{const r= i===0?7:5;ctx.fillRect(p.x*C+2,p.y*C+2,C-4,C-4);ctx.fillStyle=i===0?'#b7ff9c':'#8df06a';});const h=snake[0];ctx.fillStyle='#102018';let ex=h.x*C+C/2+(dir.x?dir.x*5:0)+(dir.y?5:0),ey=h.y*C+C/2+(dir.y?dir.y*5:0)+(dir.x?5:0);ctx.beginPath();ctx.arc(ex,ey,2.2,0,7);ctx.fill();}
+function tick(){dir={...next};const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};const ate=head.x===food.x&&head.y===food.y;const body=ate?snake:snake.slice(0,-1);if(head.x<0||head.x>=N||head.y<0||head.y>=N||body.some(p=>p.x===head.x&&p.y===head.y)){finish();return}snake.unshift(head);if(ate){score+=10;if(score>best){best=score;bestEl.textContent=best;try{localStorage.setItem('retroSnakeBest',String(best))}catch(e){}}placeFood();update()}else snake.pop();draw()}
+function finish(){stop();over=true;msg.textContent='Oyun bitti! Puanınız: '+score+' · Yeniden başlatabilirsiniz.';startBtn.textContent='▶ Tekrar oyna';}
+function start(){if(running)return;if(over)reset();paused=false;running=true;timer=setInterval(tick,Number(level.value));msg.textContent='Oyun devam ediyor. Bol şans!';startBtn.textContent='▶ Devam';}
+function pause(){if(!running)return;stop();paused=true;msg.textContent='Oyun duraklatıldı.';startBtn.textContent='▶ Devam';}
+function setDir(d){const dirs={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};const v=dirs[d];if(!v||v.x===-dir.x&&v.y===-dir.y)return;next=v;if(!running&&!over)start()}
+startBtn.addEventListener('click',start);pauseBtn.addEventListener('click',pause);document.getElementById('reset').addEventListener('click',reset);level.addEventListener('change',()=>{if(running){stop();start()}});
+document.addEventListener('keydown',e=>{const map={ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down',ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right'};if(map[e.key]){e.preventDefault();setDir(map[e.key])}else if(e.code==='Space'){e.preventDefault();running?pause():start()}});
+document.querySelectorAll('[data-dir]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();setDir(b.dataset.dir)})});
+let touch=null;canvas.addEventListener('pointerdown',e=>{touch={x:e.clientX,y:e.clientY}});canvas.addEventListener('pointerup',e=>{if(!touch)return;const dx=e.clientX-touch.x,dy=e.clientY-touch.y;if(Math.max(Math.abs(dx),Math.abs(dy))>18)setDir(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));touch=null});
+reset();
+})();
+</script></body></html>
